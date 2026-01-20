@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 3.1: Sensitivity, Specificity, and AUC Metrics - CAILP Module 3</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; line-height: 1.8; color: #333; background: linear-gradient(135deg, #5BC5F2 0%, #4A90E2 100%); padding: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; background: white; border-radius: 15px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2); overflow: hidden; }
+        .header { background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); color: white; padding: 40px; }
+        .header h1 { font-size: 2.2em; margin-bottom: 10px; }
+        .header .meta { font-size: 1.1em; opacity: 0.9; margin-top: 15px; }
+        .content { padding: 40px; }
+        .objectives { background: #E8F6FC; padding: 25px; border-radius: 10px; border-left: 5px solid #5BC5F2; margin-bottom: 30px; }
+        .objectives h2 { color: #1e3c72; margin-bottom: 15px; }
+        .objectives ul { list-style: none; padding-left: 0; }
+        .objectives li { padding: 8px 0 8px 25px; position: relative; }
+        .objectives li:before { content: "→"; position: absolute; left: 0; color: #5BC5F2; font-weight: bold; }
+        .section { margin: 40px 0; }
+        .section h2 { color: #1e3c72; font-size: 1.8em; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 3px solid #5BC5F2; }
+        .section h3 { color: #2a5298; font-size: 1.4em; margin-top: 25px; margin-bottom: 15px; }
+        .section h4 { color: #1e3c72; font-size: 1.2em; margin-top: 20px; margin-bottom: 10px; }
+        .info-box { background: #E8F6FC; border-left: 4px solid #5BC5F2; padding: 20px; margin: 20px 0; border-radius: 5px; }
+        .example-box { background: #F0F8F0; border-left: 4px solid #4CAF50; padding: 20px; margin: 20px 0; border-radius: 5px; }
+        .warning-box { background: #FFF3E0; border-left: 4px solid #FF9800; padding: 20px; margin: 20px 0; border-radius: 5px; }
+        .code-box { background: #F5F5F5; border: 1px solid #ddd; padding: 20px; margin: 20px 0; border-radius: 5px; font-family: 'Courier New', monospace; overflow-x: auto; font-size: 0.9em; }
+        table { width: 100%; border-collapse: collapse; margin: 20px 0; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        table th { background: #1e3c72; color: white; padding: 15px; text-align: left; }
+        table td { padding: 12px 15px; border-bottom: 1px solid #ddd; }
+        table tr:hover { background: #F5F5F5; }
+        ul, ol { margin-left: 25px; margin-bottom: 15px; }
+        li { margin-bottom: 8px; }
+        .footer { background: #1e3c72; color: white; text-align: center; padding: 20px; }
+        .nav-buttons { display: flex; justify-content: space-between; margin-top: 40px; padding-top: 20px; border-top: 2px solid #E0E0E0; }
+        .btn { padding: 12px 25px; background: #5BC5F2; color: white; text-decoration: none; border-radius: 5px; font-weight: 600; transition: background 0.3s; }
+        .btn:hover { background: #4A90E2; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Lecture 3.1: Sensitivity, Specificity, and AUC Metrics</h1>
+            <div class="meta"><strong>Module 3, Week 3</strong> | Duration: 50 minutes | CAILP</div>
+        </div>
+
+        <div class="content">
+            <div class="objectives">
+                <h2>Learning Objectives</h2>
+                <ul>
+                    <li>Master classification performance metrics: sensitivity, specificity, PPV, NPV</li>
+                    <li>Understand ROC curves and calculate/interpret AUC</li>
+                    <li>Navigate precision-recall trade-offs for imbalanced datasets</li>
+                    <li>Apply appropriate metrics for clinical decision-making</li>
+                    <li>Implement performance evaluation in Python</li>
+                </ul>
+            </div>
+
+            <div class="section">
+                <h2>1. The Confusion Matrix</h2>
+                
+                <p>All classification metrics start with the <strong>confusion matrix</strong>—a table showing actual vs. predicted classes:</p>
+
+                <div class="example-box">
+                    <h4>Confusion Matrix for Binary Classification:</h4>
+                    <table style="max-width: 600px;">
+                        <tr>
+                            <th rowspan="2" style="background: #f5f5f5; color: #333;"></th>
+                            <th colspan="2" style="text-align: center;">Predicted</th>
+                        </tr>
+                        <tr>
+                            <th>Positive</th>
+                            <th>Negative</th>
+                        </tr>
+                        <tr>
+                            <th style="background: #f5f5f5; color: #333;">Actual Positive</th>
+                            <td style="background: #d4edda;"><strong>True Positive (TP)</strong><br>Correctly predicted disease</td>
+                            <td style="background: #f8d7da;"><strong>False Negative (FN)</strong><br>Missed disease</td>
+                        </tr>
+                        <tr>
+                            <th style="background: #f5f5f5; color: #333;">Actual Negative</th>
+                            <td style="background: #f8d7da;"><strong>False Positive (FP)</strong><br>False alarm</td>
+                            <td style="background: #d4edda;"><strong>True Negative (TN)</strong><br>Correctly ruled out disease</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <h3>Example: Heart Failure Detection Model</h3>
+                <div class="code-box">
+# Sample predictions for 100 patients
+# 20 actually have heart failure, 80 do not
+
+True Positives (TP):  16  # Correctly identified heart failure
+False Negatives (FN):  4  # Missed heart failure cases
+False Positives (FP):  8  # Incorrectly flagged as heart failure
+True Negatives (TN):  72  # Correctly identified as healthy
+
+Confusion Matrix:
+                Predicted
+               Positive  Negative
+Actual 
+Positive  |     16         4      |  20
+Negative  |      8        72      |  80
+          -------------------------
+                 24        76       100
+                </div>
+            </div>
+
+            <div class="section">
+                <h2>2. Core Classification Metrics</h2>
+
+                <h3>Sensitivity (Recall, True Positive Rate)</h3>
+                <p><strong>Definition:</strong> Of all actual positive cases, what proportion did we correctly identify?</p>
+                
+                <div class="example-box">
+                    <p><strong>Formula:</strong> Sensitivity = TP / (TP + FN)</p>
+                    <p><strong>Example:</strong> Sensitivity = 16 / (16 + 4) = 16/20 = <strong>0.80 (80%)</strong></p>
+                    <p><strong>Interpretation:</strong> The model correctly identifies 80% of heart failure patients.</p>
+                </div>
+
+                <div class="info-box">
+                    <strong>When to prioritize Sensitivity:</strong>
+                    <ul>
+                        <li>Screening tests (e.g., cancer screening)</li>
+                        <li>Detecting serious/life-threatening conditions</li>
+                        <li>When false negatives are costly (missing a disease)</li>
+                        <li>Example: COVID-19 screening at hospitals</li>
+                    </ul>
+                </div>
+
+                <h3>Specificity (True Negative Rate)</h3>
+                <p><strong>Definition:</strong> Of all actual negative cases, what proportion did we correctly identify?</p>
+
+                <div class="example-box">
+                    <p><strong>Formula:</strong> Specificity = TN / (TN + FP)</p>
+                    <p><strong>Example:</strong> Specificity = 72 / (72 + 8) = 72/80 = <strong>0.90 (90%)</strong></p>
+                    <p><strong>Interpretation:</strong> The model correctly rules out heart failure in 90% of healthy patients.</p>
+                </div>
+
+                <div class="info-box">
+                    <strong>When to prioritize Specificity:</strong>
+                    <ul>
+                        <li>Confirmatory tests (after positive screening)</li>
+                        <li>When false positives are costly (unnecessary treatment, anxiety)</li>
+                        <li>Drug approval decisions</li>
+                        <li>Example: Confirming cancer diagnosis before chemotherapy</li>
+                    </ul>
+                </div>
+
+                <h3>Positive Predictive Value (PPV / Precision)</h3>
+                <p><strong>Definition:</strong> Of all cases predicted as positive, what proportion actually are positive?</p>
+
+                <div class="example-box">
+                    <p><strong>Formula:</strong> PPV = TP / (TP + FP)</p>
+                    <p><strong>Example:</strong> PPV = 16 / (16 + 8) = 16/24 = <strong>0.67 (67%)</strong></p>
+                    <p><strong>Interpretation:</strong> When the model predicts heart failure, it's correct 67% of the time.</p>
+                </div>
+
+                <h3>Negative Predictive Value (NPV)</h3>
+                <p><strong>Definition:</strong> Of all cases predicted as negative, what proportion actually are negative?</p>
+
+                <div class="example-box">
+                    <p><strong>Formula:</strong> NPV = TN / (TN + FN)</p>
+                    <p><strong>Example:</strong> NPV = 72 / (72 + 4) = 72/76 = <strong>0.95 (95%)</strong></p>
+                    <p><strong>Interpretation:</strong> When the model rules out heart failure, it's correct 95% of the time.</p>
+                </div>
+
+                <h3>Summary Table</h3>
+                <table>
+                    <tr>
+                        <th>Metric</th>
+                        <th>Formula</th>
+                        <th>Example Value</th>
+                        <th>Clinical Meaning</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Sensitivity</strong></td>
+                        <td>TP / (TP + FN)</td>
+                        <td>80%</td>
+                        <td>Catches 80% of disease cases</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Specificity</strong></td>
+                        <td>TN / (TN + FP)</td>
+                        <td>90%</td>
+                        <td>Rules out 90% of healthy patients</td>
+                    </tr>
+                    <tr>
+                        <td><strong>PPV</strong></td>
+                        <td>TP / (TP + FP)</td>
+                        <td>67%</td>
+                        <td>67% of positive predictions are correct</td>
+                    </tr>
+                    <tr>
+                        <td><strong>NPV</strong></td>
+                        <td>TN / (TN + FN)</td>
+                        <td>95%</td>
+                        <td>95% of negative predictions are correct</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Accuracy</strong></td>
+                        <td>(TP + TN) / Total</td>
+                        <td>88%</td>
+                        <td>Overall correctness</td>
+                    </tr>
+                </table>
+
+                <div class="warning-box">
+                    <strong>Important:</strong> Accuracy can be misleading with imbalanced datasets!
+                    <p>Example: If only 1% have disease, predicting "no disease" for everyone gives 99% accuracy but catches 0% of cases.</p>
+                </div>
+            </div>
+
+            <div class="section">
+                <h2>3. ROC Curves and AUC</h2>
+
+                <h3>What is an ROC Curve?</h3>
+                <p>The <strong>Receiver Operating Characteristic (ROC) curve</strong> plots the trade-off between sensitivity (TPR) and 1-specificity (FPR) at all possible classification thresholds.</p>
+
+                <div class="example-box">
+                    <h4>ROC Curve Components:</h4>
+                    <ul>
+                        <li><strong>X-axis:</strong> False Positive Rate (FPR) = FP / (FP + TN) = 1 - Specificity</li>
+                        <li><strong>Y-axis:</strong> True Positive Rate (TPR) = TP / (TP + FN) = Sensitivity</li>
+                        <li><strong>Diagonal line:</strong> Random classifier (AUC = 0.5)</li>
+                        <li><strong>Perfect classifier:</strong> Passes through (0, 1) point (AUC = 1.0)</li>
+                    </ul>
+                </div>
+
+                <h3>Area Under the Curve (AUC)</h3>
+                <p>The <strong>AUC</strong> summarizes the ROC curve into a single number between 0 and 1.</p>
+
+                <div class="info-box">
+                    <h4>AUC Interpretation:</h4>
+                    <ul>
+                        <li><strong>AUC = 1.0:</strong> Perfect classifier (always correct)</li>
+                        <li><strong>AUC = 0.9-1.0:</strong> Excellent</li>
+                        <li><strong>AUC = 0.8-0.9:</strong> Good</li>
+                        <li><strong>AUC = 0.7-0.8:</strong> Fair</li>
+                        <li><strong>AUC = 0.6-0.7:</strong> Poor</li>
+                        <li><strong>AUC = 0.5:</strong> No better than random guessing</li>
+                        <li><strong>AUC < 0.5:</strong> Worse than random (predictions are inverted)</li>
+                    </ul>
+                    <p><strong>Clinical interpretation:</strong> AUC represents the probability that the model ranks a random positive case higher than a random negative case.</p>
+                </div>
+
+                <h3>Plotting ROC Curve in Python</h3>
+                <div class="code-box">
+import numpy as np
+import matplotlib.pyplot as plt
+from sklearn.metrics import roc_curve, auc, roc_auc_score
+
+# Example: Heart failure prediction
+y_true = np.array([0, 0, 1, 1, 0, 1, 0, 1, 1, 0])  # True labels
+y_scores = np.array([0.1, 0.3, 0.65, 0.8, 0.2, 0.9, 0.15, 0.75, 0.85, 0.25])  # Predicted probabilities
+
+# Compute ROC curve
+fpr, tpr, thresholds = roc_curve(y_true, y_scores)
+roc_auc = auc(fpr, tpr)
+
+# Plot
+plt.figure(figsize=(8, 6))
+plt.plot(fpr, tpr, color='#5BC5F2', lw=2, label=f'ROC curve (AUC = {roc_auc:.2f})')
+plt.plot([0, 1], [0, 1], color='gray', lw=2, linestyle='--', label='Random Classifier')
+plt.xlim([0.0, 1.0])
+plt.ylim([0.0, 1.05])
+plt.xlabel('False Positive Rate (1 - Specificity)')
+plt.ylabel('True Positive Rate (Sensitivity)')
+plt.title('ROC Curve: Heart Failure Detection')
+plt.legend(loc="lower right")
+plt.grid(alpha=0.3)
+plt.show()
+
+# Alternative: Direct AUC calculation
+auc_score = roc_auc_score(y_true, y_scores)
+print(f"AUC: {auc_score:.3f}")
+                </div>
+
+                <h3>Choosing the Optimal Threshold</h3>
+                <div class="code-box">
+from sklearn.metrics import confusion_matrix
+
+# Find threshold that maximizes Youden's Index (Sensitivity + Specificity - 1)
+optimal_idx = np.argmax(tpr - fpr)
+optimal_threshold = thresholds[optimal_idx]
+
+print(f"Optimal Threshold: {optimal_threshold:.3f}")
+print(f"Sensitivity at optimal: {tpr[optimal_idx]:.3f}")
+print(f"Specificity at optimal: {1 - fpr[optimal_idx]:.3f}")
+
+# Apply optimal threshold
+y_pred_optimal = (y_scores >= optimal_threshold).astype(int)
+cm = confusion_matrix(y_true, y_pred_optimal)
+print("\nConfusion Matrix at Optimal Threshold:")
+print(cm)
+                </div>
+            </div>
+
+            <div class="section">
+                <h2>4. Precision-Recall Curves</h2>
+
+                <h3>When to Use Precision-Recall Instead of ROC</h3>
+                <p>Precision-Recall curves are better for <strong>imbalanced datasets</strong> where the positive class is rare.</p>
+
+                <div class="warning-box">
+                    <strong>Problem with ROC for Imbalanced Data:</strong>
+                    <p>When negatives vastly outnumber positives (e.g., rare disease: 1% prevalence), a high True Negative count can make specificity look good even if the model performs poorly on positives.</p>
+                    <p><strong>Example:</strong> In a dataset with 1,000 patients (10 diseased, 990 healthy), a model that predicts "healthy" for everyone gets 99% specificity but 0% sensitivity—yet ROC might look decent.</p>
+                </div>
+
+                <div class="example-box">
+                    <h4>Precision-Recall Curve Components:</h4>
+                    <ul>
+                        <li><strong>X-axis:</strong> Recall = TP / (TP + FN) = Sensitivity</li>
+                        <li><strong>Y-axis:</strong> Precision = TP / (TP + FP) = PPV</li>
+                        <li><strong>Baseline:</strong> Proportion of positive class in dataset</li>
+                        <li><strong>Area Under PR Curve (AUPRC):</strong> Overall model quality</li>
+                    </ul>
+                </div>
+
+                <div class="code-box">
+from sklearn.metrics import precision_recall_curve, average_precision_score
+
+# Compute Precision-Recall curve
+precision, recall, pr_thresholds = precision_recall_curve(y_true, y_scores)
+avg_precision = average_precision_score(y_true, y_scores)
+
+# Plot
+plt.figure(figsize=(8, 6))
+plt.plot(recall, precision, color='#5BC5F2', lw=2, label=f'PR curve (AP = {avg_precision:.2f})')
+plt.axhline(y=y_true.mean(), color='gray', linestyle='--', label=f'Baseline ({y_true.mean():.2f})')
+plt.xlim([0.0, 1.0])
+plt.ylim([0.0, 1.05])
+plt.xlabel('Recall (Sensitivity)')
+plt.ylabel('Precision (PPV)')
+plt.title('Precision-Recall Curve: Heart Failure Detection')
+plt.legend(loc="lower left")
+plt.grid(alpha=0.3)
+plt.show()
+                </div>
+
+                <h3>ROC vs. Precision-Recall: Decision Guide</h3>
+                <table>
+                    <tr>
+                        <th>Scenario</th>
+                        <th>Recommended Curve</th>
+                        <th>Reason</th>
+                    </tr>
+                    <tr>
+                        <td>Balanced dataset (50/50)</td>
+                        <td>ROC</td>
+                        <td>Both classes equally important</td>
+                    </tr>
+                    <tr>
+                        <td>Imbalanced (rare disease: 1-10%)</td>
+                        <td>Precision-Recall</td>
+                        <td>Focus on positive class performance</td>
+                    </tr>
+                    <tr>
+                        <td>Equal cost of FP and FN</td>
+                        <td>ROC</td>
+                        <td>Balanced trade-off</td>
+                    </tr>
+                    <tr>
+                        <td>High cost of FP (false alarms)</td>
+                        <td>Precision-Recall</td>
+                        <td>Precision explicitly measures FP rate</td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="section">
+                <h2>5. Complete Performance Evaluation Pipeline</h2>
+
+                <div class="code-box">
+import numpy as np
+from sklearn.metrics import (
+    confusion_matrix, classification_report,
+    roc_auc_score, average_precision_score,
+    f1_score, matthews_corrcoef
+)
+
+def evaluate_classifier(y_true, y_pred_proba, threshold=0.5):
+    """
+    Comprehensive classifier evaluation
+    
+    Args:
+        y_true: True labels (0/1)
+        y_pred_proba: Predicted probabilities
+        threshold: Classification threshold (default 0.5)
+    """
+    # Convert probabilities to binary predictions
+    y_pred = (y_pred_proba >= threshold).astype(int)
+    
+    # Confusion matrix
+    cm = confusion_matrix(y_true, y_pred)
+    tn, fp, fn, tp = cm.ravel()
+    
+    # Calculate metrics
+    sensitivity = tp / (tp + fn) if (tp + fn) > 0 else 0
+    specificity = tn / (tn + fp) if (tn + fp) > 0 else 0
+    ppv = tp / (tp + fp) if (tp + fp) > 0 else 0
+    npv = tn / (tn + fn) if (tn + fn) > 0 else 0
+    accuracy = (tp + tn) / (tp + tn + fp + fn)
+    
+    # AUC metrics
+    roc_auc = roc_auc_score(y_true, y_pred_proba)
+    avg_precision = average_precision_score(y_true, y_pred_proba)
+    
+    # F1 and MCC
+    f1 = f1_score(y_true, y_pred)
+    mcc = matthews_corrcoef(y_true, y_pred)
+    
+    # Print results
+    print("=" * 60)
+    print("CLASSIFICATION PERFORMANCE REPORT")
+    print("=" * 60)
+    print(f"\nThreshold: {threshold:.2f}")
+    print(f"\nConfusion Matrix:")
+    print(f"                Predicted")
+    print(f"               Pos    Neg")
+    print(f"Actual Pos |   {tp:4d}  {fn:4d}")
+    print(f"       Neg |   {fp:4d}  {tn:4d}")
+    print(f"\nCore Metrics:")
+    print(f"  Sensitivity (Recall):  {sensitivity:.3f} ({sensitivity*100:.1f}%)")
+    print(f"  Specificity:           {specificity:.3f} ({specificity*100:.1f}%)")
+    print(f"  PPV (Precision):       {ppv:.3f} ({ppv*100:.1f}%)")
+    print(f"  NPV:                   {npv:.3f} ({npv*100:.1f}%)")
+    print(f"  Accuracy:              {accuracy:.3f} ({accuracy*100:.1f}%)")
+    print(f"\nAUC Metrics:")
+    print(f"  ROC-AUC:               {roc_auc:.3f}")
+    print(f"  Average Precision:     {avg_precision:.3f}")
+    print(f"\nBalanced Metrics:")
+    print(f"  F1-Score:              {f1:.3f}")
+    print(f"  Matthews Corr Coef:    {mcc:.3f}")
+    print("=" * 60)
+    
+    return {
+        'sensitivity': sensitivity,
+        'specificity': specificity,
+        'ppv': ppv,
+        'npv': npv,
+        'accuracy': accuracy,
+        'roc_auc': roc_auc,
+        'avg_precision': avg_precision,
+        'f1': f1,
+        'mcc': mcc
+    }
+
+# Example usage
+y_true = np.array([0, 0, 1, 1, 0, 1, 0, 1, 1, 0] * 10)  # True labels
+y_pred_proba = np.random.beta(2, 5, len(y_true))  # Simulated predictions
+y_pred_proba[y_true == 1] += 0.3  # Make positive cases more likely
+
+metrics = evaluate_classifier(y_true, y_pred_proba, threshold=0.5)
+                </div>
+            </div>
+
+            <div class="section">
+                <h2>6. Clinical Decision Making with Metrics</h2>
+
+                <h3>Choosing Metrics for Different Clinical Scenarios</h3>
+
+                <table>
+                    <tr>
+                        <th>Clinical Scenario</th>
+                        <th>Primary Metric</th>
+                        <th>Reasoning</th>
+                    </tr>
+                    <tr>
+                        <td>Cancer Screening</td>
+                        <td>Sensitivity</td>
+                        <td>Can't afford to miss cancer cases; confirmatory tests available</td>
+                    </tr>
+                    <tr>
+                        <td>Pre-operative Risk Assessment</td>
+                        <td>NPV</td>
+                        <td>Need confidence that low-risk patients are truly low-risk</td>
+                    </tr>
+                    <tr>
+                        <td>Drug Safety Monitoring</td>
+                        <td>Specificity, PPV</td>
+                        <td>Avoid false alarms that lead to drug withdrawal</td>
+                    </tr>
+                    <tr>
+                        <td>Emergency Triage</td>
+                        <td>Sensitivity, NPV</td>
+                        <td>Can't miss critical patients; need to confidently discharge low-risk</td>
+                    </tr>
+                    <tr>
+                        <td>Rare Disease Detection</td>
+                        <td>AUPRC, F1</td>
+                        <td>Imbalanced dataset; precision-recall more informative</td>
+                    </tr>
+                </table>
+
+                <div class="warning-box">
+                    <strong>Important Considerations:</strong>
+                    <ul>
+                        <li>No single metric tells the whole story</li>
+                        <li>Report multiple metrics with confidence intervals</li>
+                        <li>Consider clinical context and costs of errors</li>
+                        <li>Discuss with clinicians to set appropriate thresholds</li>
+                        <li>Validate on external datasets to ensure generalizability</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="section">
+                <h2>Summary and Key Takeaways</h2>
+                <ul>
+                    <li><strong>Sensitivity and specificity</strong> measure different aspects: detecting disease vs. ruling it out</li>
+                    <li><strong>PPV and NPV</strong> depend on disease prevalence; high in typical populations may be low in screening</li>
+                    <li><strong>ROC-AUC</strong> is threshold-independent and good for balanced datasets</li>
+                    <li><strong>Precision-Recall curves</strong> are better for imbalanced datasets (rare diseases)</li>
+                    <li><strong>Choose metrics</strong> based on clinical context and costs of false positives vs. false negatives</li>
+                    <li><strong>Report multiple metrics</strong> with confidence intervals for comprehensive evaluation</li>
+                    <li><strong>Threshold selection</strong> should involve clinicians and consider real-world deployment</li>
+                </ul>
+
+                <div class="info-box">
+                    <strong>Next Steps:</strong> In Lecture 3.2, we'll explore <strong>External Validation and Generalizability</strong>—ensuring models perform well across different populations and settings.
+                </div>
+            </div>
+
+            <div class="nav-buttons">
+                <a href="https://mod3-index.vercel.app/" class="btn">← Back to Module Index</a>
+                <a href="#" class="btn">Next Lecture: External Validation →</a>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>CAILP Module 3: AI Technology Deep Dive & Data Science</p>
+            <p>Lecture 3.1: Sensitivity, Specificity, and AUC Metrics</p>
+        </div>
+    </div>
+</body>
+</html>
